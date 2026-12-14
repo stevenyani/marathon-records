@@ -190,9 +190,21 @@
 
       <div class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Gemini API Key</label>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">AI API Endpoint（OpenAI 相容格式）</label>
+          <input id="inputApiBaseUrl" type="url" placeholder="https://api.openai.com/v1 或 https://openrouter.ai/api/v1" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-orange-500" />
+          <p class="text-[11px] text-slate-400 mt-1">支援 OpenAI、OpenRouter 或其他支援香港連線嘅 OpenAI 相容端點（留空預設用 https://api.openai.com/v1）。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">AI 模型名稱（支援圖片辨識）</label>
+          <input id="inputApiModel" type="text" placeholder="gpt-4o-mini" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-orange-500" />
+          <p class="text-[11px] text-slate-400 mt-1">例如：<code>gpt-4o-mini</code>、<code>gpt-4o</code> 或 OpenRouter 嘅多模態模型（留空預設用 <code>gpt-4o-mini</code>）。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">AI API Key</label>
           <div class="flex gap-2">
-            <input id="inputApiKey" type="password" placeholder="貼上你嘅 Gemini API Key（AIza... 或 AQ...）" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-orange-500" />
+            <input id="inputApiKey" type="password" placeholder="貼上你嘅 API Key（sk-...）" class="flex-1 px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-orange-500" />
             <button type="button" onclick="toggleApiKeyVisibility()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700">顯示/隱藏</button>
           </div>
           <p class="text-[11px] text-slate-400 mt-1">只儲存喺你目前瀏覽器，唔會寫入原始碼或上載去 GitHub。</p>
@@ -219,7 +231,9 @@
 
   <script>
     const STORAGE_RECORDS_KEY = 'hk_marathon_records_v2';
-    const STORAGE_API_KEY = 'hk_marathon_gemini_api_key';
+    const STORAGE_API_KEY = 'hk_marathon_ai_api_key';
+    const STORAGE_API_BASE_URL_KEY = 'hk_marathon_ai_base_url';
+    const STORAGE_API_MODEL_KEY = 'hk_marathon_ai_model';
     const STORAGE_SCRIPT_URL_KEY = 'hk_marathon_apps_script_url';
 
     let records = [];
@@ -242,6 +256,15 @@
       return (localStorage.getItem(STORAGE_API_KEY) || '').trim();
     }
 
+    function getApiBaseUrl() {
+      const raw = (localStorage.getItem(STORAGE_API_BASE_URL_KEY) || '').trim();
+      return (raw || 'https://api.openai.com/v1').replace(/\/+$/, '');
+    }
+
+    function getApiModel() {
+      return (localStorage.getItem(STORAGE_API_MODEL_KEY) || '').trim() || 'gpt-4o-mini';
+    }
+
     function getScriptUrl() {
       return (localStorage.getItem(STORAGE_SCRIPT_URL_KEY) || '').trim();
     }
@@ -254,10 +277,12 @@
       }
       const hasScript = Boolean(getScriptUrl());
       const hasKey = Boolean(getApiKey());
-      bar.textContent = `${hasScript ? '☁️ 已連接 Google Sheets / Drive' : '💾 僅本地快取'} · ${hasKey ? '🤖 AI 已就緒' : '⚠️ 未設 API Key'}`;
+      bar.textContent = `${hasScript ? '☁️ 已連接 Google Sheets / Drive' : '💾 僅本地快取'} · ${hasKey ? `🤖 ${getApiModel()}` : '⚠️ 未設 API Key'}`;
     }
 
     function openSettingsModal() {
+      document.getElementById('inputApiBaseUrl').value = localStorage.getItem(STORAGE_API_BASE_URL_KEY) || '';
+      document.getElementById('inputApiModel').value = localStorage.getItem(STORAGE_API_MODEL_KEY) || '';
       document.getElementById('inputApiKey').value = getApiKey();
       document.getElementById('inputScriptUrl').value = getScriptUrl();
       document.getElementById('modalStatusMsg').textContent = '';
@@ -278,8 +303,22 @@
     }
 
     function saveSettings() {
+      const baseUrl = document.getElementById('inputApiBaseUrl').value.trim();
+      const model = document.getElementById('inputApiModel').value.trim();
       const apiKey = document.getElementById('inputApiKey').value.trim();
       const scriptUrl = document.getElementById('inputScriptUrl').value.trim();
+
+      if (baseUrl) {
+        localStorage.setItem(STORAGE_API_BASE_URL_KEY, baseUrl);
+      } else {
+        localStorage.removeItem(STORAGE_API_BASE_URL_KEY);
+      }
+
+      if (model) {
+        localStorage.setItem(STORAGE_API_MODEL_KEY, model);
+      } else {
+        localStorage.removeItem(STORAGE_API_MODEL_KEY);
+      }
 
       if (apiKey) {
         localStorage.setItem(STORAGE_API_KEY, apiKey);
@@ -303,11 +342,15 @@
 
     function clearSavedConfig() {
       localStorage.removeItem(STORAGE_API_KEY);
+      localStorage.removeItem(STORAGE_API_BASE_URL_KEY);
+      localStorage.removeItem(STORAGE_API_MODEL_KEY);
       localStorage.removeItem(STORAGE_SCRIPT_URL_KEY);
+      document.getElementById('inputApiBaseUrl').value = '';
+      document.getElementById('inputApiModel').value = '';
       document.getElementById('inputApiKey').value = '';
       document.getElementById('inputScriptUrl').value = '';
       updateSyncStatusBar();
-      document.getElementById('modalStatusMsg').textContent = '已清除本機儲存嘅 API Key 與雲端網址';
+      document.getElementById('modalStatusMsg').textContent = '已清除本機儲存嘅 AI 與雲端設定';
     }
 
     function loadLocalRecords() {
@@ -367,7 +410,7 @@
     async function runGeminiOcr() {
       const apiKey = getApiKey();
       if (!apiKey) {
-        alert('請先按右上角「⚙️ 設定（AI / 雲端）」輸入 Gemini API Key。');
+        alert('請先按右上角「⚙️ 設定（AI / 雲端）」輸入支援香港嘅 AI API Key。');
         openSettingsModal();
         return;
       }
@@ -376,13 +419,18 @@
         return;
       }
 
+      if (uploadedFile.type === 'application/pdf') {
+        alert('目前嘅通用 Vision API 辨識最穩定支援 JPG / PNG / WEBP 圖片；如係 PDF，建議先截圖或轉存為圖片再按辨識（PDF 原檔仍會照常上載至 Google Drive）。');
+        return;
+      }
+
       const btn = document.getElementById('btnAiOcr');
       const feedback = document.getElementById('formFeedback');
       btn.disabled = true;
       btn.textContent = '⏳ AI 辨識中...';
-      feedback.textContent = '正在分析完賽證書內容...';
+      feedback.textContent = '正在透過 AI 辨識完賽證書...';
 
-      const prompt = `你係馬拉松完賽證書辨識助手。請從證書圖片或 PDF 提取以下資料並只回傳純 JSON（唔好加 markdown code block）：
+      const prompt = `你係馬拉松完賽證書辨識助手。請從證書圖片提取以下資料並只回傳純 JSON（唔好加 markdown code block）：
 {
   "raceName": "賽事名稱",
   "date": "YYYY-MM-DD",
@@ -395,42 +443,48 @@
 }
 若某欄無資料請填空字串 ""，距離請填數字（例如全馬 42.195，半馬 21.0975，10K 10）。`;
 
-      const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
       let parsed = null;
       let lastError = '';
 
-      for (const model of models) {
-        try {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [
-                  { text: prompt },
+      try {
+        const endpoint = `${getApiBaseUrl()}/chat/completions`;
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${apiKey}`
+          },
+          body: JSON.stringify({
+            model: getApiModel(),
+            temperature: 0.1,
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: prompt },
                   {
-                    inline_data: {
-                      mime_type: uploadedFile.type,
-                      data: uploadedFile.base64
+                    type: 'image_url',
+                    image_url: {
+                      url: uploadedFile.dataUrl
                     }
                   }
                 ]
-              }]
-            })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            throw new Error(data.error?.message || `HTTP ${res.status}`);
-          }
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = text.replace(/```json|```/gi, '').trim();
-          const match = cleaned.match(/\{[\s\S]*\}/);
-          parsed = JSON.parse(match ? match[0] : cleaned);
-          break;
-        } catch (err) {
-          lastError = err.message || String(err);
+              }
+            ]
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || `HTTP ${res.status}`);
         }
+
+        const text = data.choices?.[0]?.message?.content || '';
+        const cleaned = text.replace(/```json|```/gi, '').trim();
+        const match = cleaned.match(/\{[\s\S]*\}/);
+        parsed = JSON.parse(match ? match[0] : cleaned);
+      } catch (err) {
+        lastError = err.message || String(err);
       }
 
       btn.disabled = false;
