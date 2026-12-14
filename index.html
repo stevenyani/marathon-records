@@ -721,8 +721,7 @@
       const rows = records.map(r => [
         r.id, r.date, r.raceName, r.distance, r.netTime, r.gunTime, r.pace, r.bibNumber, r.overallRank, r.certUrl
       ].map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
-      const csv = '﻿' + [headers.join(','), ...rows].join('
-');
+      const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
