@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="zh-HK" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>跑者殿堂 | 馬拉松完賽記錄及 AI 證書辨識系統</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Inter & Noto Sans TC -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.2); }
+            50% { box-shadow: 0 0 25px rgba(16, 185, 129, 0.45); }
+        }
+        .pb-glow { animation: pulseGlow 3s infinite; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-emerald-500 selection:text-white">
+
+    <!-- 頂部導覽列 -->
+    <header class="sticky top-0 z-30 backdrop-blur-md bg-white/90 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <!-- Logo 與標題 -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20 shrink-0">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-black text-base sm:text-lg tracking-tight leading-tight flex items-center gap-2">
+                        跑者殿堂
+                        <span class="hidden sm:inline-block text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">AI VISION</span>
+                    </h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">完賽證書自動辨識及成績檔案庫</p>
+                </div>
+            </div>
+
+            <!-- 右側功能按鈕列 -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <!-- AI API Key 設定開關 -->
+                <button onclick="toggleApiSettings()" id="apiKeyStatusBtn" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition border border-transparent">
+                    <span id="apiKeyDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span class="hidden md:inline">AI 辨識設定</span>
+                    <span class="md:hidden">AI Key</span>
+                </button>
+
+                <!-- 主題切換 -->
+                <button onclick="toggleTheme()" title="切換深色/淺色模式" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition">
+                    <svg class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
+
+                <!-- 數據備份/匯入管理按鈕 -->
+                <button onclick="openDataModal()" class="p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span class="hidden sm:inline">備份</span>
+                </button>
+
+                <!-- 上載證書 / 新增記錄主按鈕 -->
+                <button onclick="openRaceModal()" class="px-3.5 py-2.5 sm:px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-sm font-bold shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>上載證書 / 新增</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 可摺疊的 Gemini API Key 設定列 -->
+        <div id="apiSettingsPanel" class="hidden border-t border-slate-200 dark:border-slate-800 bg-slate-100/90 dark:bg-slate-900/95">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs space-y-0.5">
+                    <div class="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                        <span>✨ Gemini AI Vision 自動讀證書設定</span>
+                        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="text-emerald-600 dark:text-emerald-400 underline hover:opacity-80">免費取得 API Key ↗</a>
+                    </div>
+                    <p class="text-slate-500 dark:text-slate-400">API Key 只會儲存在你當前瀏覽器的本地空間（localStorage），絕不會上傳至任何外部伺服器。</p>
+                </div>
+                <div class="flex items-center gap-2 w-full sm:w-auto">
+                    <div class="relative flex-1 sm:w-72">
+                        <input type="password" id="geminiApiKeyInput" placeholder="貼上 AQ. 或 AIzaSy 開頭的 Gemini API Key" class="w-full pl-3 pr-14 py-2 rounded-xl bg-white dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <button type="button" onclick="toggleApiKeyVisibility()" id="toggleKeyVisBtn" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">顯示</button>
+                    </div>
+                    <button onclick="saveApiKey()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">儲存</button>
+                    <button onclick="clearApiKey()" class="px-3 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold shrink-0 transition">清除</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+
+        <!-- 1. 數據總覽卡片 -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            <!-- 總完賽場數 -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">總完賽場數</span>
+                    <span class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statTotalRaces" class="text-2xl sm:text-3xl font-black tabular-nums tracking-tight">0</span>
+                    <span class="text-xs font-medium text-slate-400">場賽事</span>
+                </div>
+                <p id="statBreakdown" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5 truncate">全馬 0 · 半馬 0 · 10K 0</p>
+            </div>
+
+            <!-- 累計比賽里數 -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400">累計比賽里數</span>
+                    <span class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+                        </svg>
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-1.5">
+                    <span id="statTotalKm" class="text-2xl sm:text-3xl font-black tabular-nums tracking-tight text-emerald-600 dark:text-emerald-400">0.0</span>
+                    <span class="text-xs font-bold text-slate-400">km</span>
+                </div>
+                <p id="statAvgPaceAll" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5">平均比賽配速 --'--"/km</p>
+            </div>
+
+            <!-- 全馬個人最佳 (Full Marathon PB) -->
+            <div class="bg-white dark:bg-slate-900 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        🏆 全馬 PB (42.2K)
+                    </span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                    <span id="statFullPB" class="text-xl sm:text-3xl font-black tabular-nums tracking-tight text-slate-900 dark:text-white">--:--:--</span>
+                </div>
+                <p id="statFullPBPace" class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1.5 truncate">尚無全馬完賽記錄</p>
+            </div>
+
+            <!-- 半馬 & 10K PB -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-semibold text-slate-500 dark:text-slate-400">半馬 PB (21.1K)</span>
+                        <span id="statHalfPB" class="font-mono font-bold text-sm sm:text-base text-teal-600 dark:text-teal-400">--:--:--</span>
+                    </div>
+                    <p id="statHalfRace" class="text-[10px] text-slate-400 truncate text-right mb-2">--</p>
+                </div>
+                <div class="pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-semibold text-slate-500 dark:text-slate-400">10K PB</span>
+                        <span id="stat10kPB" class="font-mono font-bold text-sm sm:text-base text-indigo-600 dark:text-indigo-400">--:--:--</span>
+                    </div>
+                    <p id="stat10kRace" class="text-[10px] text-slate-400 truncate text-right">--</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. 破三目標進度追蹤器 & 配速進化趨勢圖 -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <!-- Sub-3 目標進度卡片 -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-850 text-white border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl flex flex-col justify-between relative overflow-hidden">
+                <div class="absolute -right-12 -top-12 w-44 h-44 bg-emerald-500/15 rounded-full blur-2xl pointer-events-none"></div>
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                                終極目標追蹤
+                            </span>
+                            <h2 class="text-xl sm:text-2xl font-black mt-2 tracking-tight">全馬破三計劃 (Sub-3:00)</h2>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs text-slate-400">目標均速</div>
+                            <div class="text-lg font-mono font-bold text-amber-400">04'15"<span class="text-xs text-slate-400">/km</span></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-4 mb-4">
+                        <div class="flex justify-between items-end mb-2">
+                            <div>
+                                <div class="text-xs text-slate-400">目前全馬最佳 (PB)</div>
+                                <div id="sub3CurrentPB" class="text-2xl font-mono font-black text-white mt-0.5">--:--:--</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-xs text-slate-400">距離 2:59:59 尚差</div>
+                                <div id="sub3GapText" class="text-lg font-mono font-bold text-amber-400 mt-0.5">等待全馬記錄</div>
+                            </div>
+                        </div>
+
+                        <div class="mt-4">
+                            <div class="flex justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                                <span>Sub-4 (4:00)</span>
+                                <span>Sub-3:30</span>
+                                <span class="text-emerald-400 font-bold">SUB-3 (3:00:00)</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden p-0.5 border border-slate-700">
+                                <div id="sub3ProgressBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-400 transition-all duration-700" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800">
+                    <span>半程分段目標：<strong class="text-slate-200 font-mono">01:29:30</strong></span>
+                    <span>每 5K 分段：<strong class="text-slate-200 font-mono">21:15</strong></span>
+                </div>
+            </div>
+
+            <!-- 成績與配速趨勢圖表 -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold tracking-tight">完賽配速進化曲線</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">追蹤歷屆賽事平均配速 (min/km) 變化趨勢</p>
+                    </div>
+                    <select id="chartCategorySelect" onchange="updateChart()" class="text-xs sm:text-sm font-semibold rounded-xl px-3 py-1.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="all">全部距離配速趨勢</option>
+                        <option value="full">全馬 (42.195km) 專屬趨勢</option>
+                        <option value="half">半馬 (21.1km) 專屬趨勢</option>
+                        <option value="10k">10K 專屬趨勢</option>
+                    </select>
+                </div>
+                <div class="relative flex-1 min-h-[210px] w-full">
+                    <canvas id="paceChart"></canvas>
+                    <div id="chartEmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400 text-sm">
+                        <p>暫無足夠數據繪製趨勢圖</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. 完賽記錄列表與篩選 -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-lg sm:text-xl font-black tracking-tight">完賽記錄檔案</h2>
+                    <span id="filteredCountBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300">0</span>
+                </div>
+
+                <!-- 篩選器與排序 -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex p-1 rounded-xl bg-slate-200/70 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-x-auto no-scrollbar max-w-full">
+                        <button onclick="setFilterCategory('all')" data-cat="all" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm">全部</button>
+                        <button onclick="setFilterCategory('full')" data-cat="full" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">全馬</button>
+                        <button onclick="setFilterCategory('half')" data-cat="half" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">半馬</button>
+                        <button onclick="setFilterCategory('10k')" data-cat="10k" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">10K</button>
+                        <button onclick="setFilterCategory('other')" data-cat="other" class="filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white">其他</button>
+                    </div>
+
+                    <select id="sortSelect" onchange="renderRecords()" class="text-xs font-semibold rounded-xl px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="date_desc">日期：由新至舊</option>
+                        <option value="date_asc">日期：由舊至新</option>
+                        <option value="pace_asc">配速：由快至慢</option>
+                        <option value="time_asc">時間：由快至慢</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 記錄列表容器 -->
+            <div id="raceListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+            <!-- 空狀態提示 -->
+            <div id="emptyStateBox" class="hidden bg-white dark:bg-slate-900 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-8 sm:p-12 text-center space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mx-auto">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-lg font-bold">尚未有任何完賽記錄</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">點擊右上角「上載證書 / 新增」，上載完賽成績相片或 PDF 即可自動識別並建立記錄！</p>
+                </div>
+                <div class="flex flex-wrap justify-center gap-3 pt-2">
+                    <button onclick="openRaceModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-md transition">
+                        + 上載證書或手動新增
+                    </button>
+                    <button onclick="loadSampleData()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-bold transition">
+                        載入範例記錄
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 1：AI 證書上載 & 新增／編輯記錄 Modal -->
+    <!-- ========================================== -->
+    <div id="raceModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 id="raceModalTitle" class="text-lg font-black">上載完賽證書 / 新增記錄</h3>
+                <button onclick="closeRaceModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="raceForm" onsubmit="saveRaceRecord(event)" class="p-5 space-y-4 max-h-[84vh] overflow-y-auto">
+                <input type="hidden" id="editRecordId">
+
+                <!-- AI Vision 拖放／上載區 -->
+                <div id="dropZone" class="relative rounded-2xl border-2 border-dashed border-emerald-500/50 bg-emerald-500/5 hover:bg-emerald-500/10 transition p-4 text-center">
+                    <input type="file" id="certFileInput" accept="image/jpeg,image/png,image/webp,application/pdf" onchange="handleCertificateFile(event)" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+                    
+                    <!-- 預設上載提示 -->
+                    <div id="uploadPromptState" class="space-y-1.5 py-2">
+                        <div class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center mx-auto">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                            </svg>
+                        </div>
+                        <p class="text-sm font-bold text-slate-800 dark:text-slate-100">點擊或拖放「完賽證書相片 / PDF」到此處</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">支援 JPG, PNG, WEBP 及 PDF · 啟用 Gemini AI 後將自動讀取並填寫下方資料</p>
+                    </div>
+
+                    <!-- AI 辨識 Loading 狀態 -->
+                    <div id="aiLoadingState" class="hidden py-4 space-y-2">
+                        <div class="w-8 h-8 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                        <p class="text-sm font-bold text-emerald-600 dark:text-emerald-400 animate-pulse">✨ Gemini AI 正在分析證書內容...</p>
+                        <p class="text-xs text-slate-400">自動識別賽事名稱、日期、距離、淨時間及槍聲時間</p>
+                    </div>
+
+                    <!-- 已上載預覽狀態 -->
+                    <div id="fileAttachedState" class="hidden relative z-20 flex items-center justify-between gap-3 bg-white dark:bg-slate-850 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-left">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <img id="attachedImgThumb" src="" alt="證書縮圖" class="hidden w-12 h-12 rounded-lg object-cover border border-slate-300 dark:border-slate-600 shrink-0">
+                            <div id="attachedPdfBadge" class="hidden w-12 h-12 rounded-lg bg-rose-500/15 text-rose-500 flex items-center justify-center font-black text-xs shrink-0 border border-rose-500/30">PDF</div>
+                            <div class="min-w-0">
+                                <p id="attachedFileName" class="text-xs font-bold truncate text-slate-800 dark:text-slate-200">certificate.pdf</p>
+                                <p id="attachedAiStatus" class="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold mt-0.5">已附加證書檔案</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="retriggerAiParse()" id="reparseBtn" class="hidden px-2.5 py-1.5 rounded-lg bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-600 dark:text-emerald-400 text-xs font-bold transition">重新 AI 辨識</button>
+                            <button type="button" onclick="removeAttachedFile()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-rose-500/15 text-slate-500 hover:text-rose-500 text-xs font-bold transition">移除</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 賽事名稱與日期 -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">賽事名稱 *</label>
+                        <input type="text" id="raceName" required placeholder="例：渣打香港馬拉松 2026" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">比賽日期 *</label>
+                        <input type="date" id="raceDate" required class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <!-- 距離組別與實際里數 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">距離組別 *</label>
+                        <select id="raceCategory" onchange="handleCategoryChange()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="full">全馬 Full Marathon (42.195 km)</option>
+                            <option value="half">半馬 Half Marathon (21.1 km)</option>
+                            <option value="10k">10公里賽 10K (10.0 km)</option>
+                            <option value="other">自訂距離 (km)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">實際距離 (km) *</label>
+                        <input type="number" step="0.001" min="0.1" id="raceDistance" value="42.195" required oninput="updateLivePacePreview()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <!-- 淨時間 (Net Time) 與 槍聲時間 (Gun Time) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 dark:bg-slate-850/70 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div>
+                        <label class="block text-xs font-bold text-emerald-600 dark:text-emerald-400 mb-1.5">淨時間 / 晶片時間 Net Time *</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <input type="number" id="netH" min="0" max="99" value="3" required oninput="updateLivePacePreview()" class="w-full text-center py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <span class="block text-[10px] text-center text-slate-400 mt-0.5">時</span>
+                            </div>
+                            <div>
+                                <input type="number" id="netM" min="0" max="59" value="15" required oninput="updateLivePacePreview()" class="w-full text-center py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <span class="block text-[10px] text-center text-slate-400 mt-0.5">分</span>
+                            </div>
+                            <div>
+                                <input type="number" id="netS" min="0" max="59" value="0" required oninput="updateLivePacePreview()" class="w-full text-center py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono font-bold text-base focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                                <span class="block text-[10px] text-center text-slate-400 mt-0.5">秒</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col justify-between">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">槍聲時間 / 大會時間 Gun Time</label>
+                            <input type="text" id="gunTime" placeholder="例：03:16:42" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                        </div>
+                        <div class="mt-2 pt-2 border-t border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
+                            <span class="text-xs font-semibold text-slate-500">即時平均配速：</span>
+                            <span id="livePacePreview" class="font-mono font-black text-base text-emerald-600 dark:text-emerald-400">04'37"/km</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 號碼布、總排名與備註 -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">號碼布 Bib</label>
+                        <input type="text" id="bibNumber" placeholder="例：A1088" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">總排名 Rank</label>
+                        <input type="text" id="overallRank" placeholder="例：142 / 15000" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">賽後感言 / 備註</label>
+                        <input type="text" id="raceNotes" placeholder="例：後半程負分段衝刺，天氣涼爽" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-850 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <!-- 提交按鈕列 -->
+                <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                    <button type="button" onclick="closeRaceModal()" class="px-4 py-2.5 rounded-xl text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">取消</button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-lg shadow-emerald-600/25 transition">儲存完賽記錄</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 2：批量匯入 / 匯出備份管理 Modal -->
+    <!-- ========================================== -->
+    <div id="dataModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden my-auto">
+            <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 class="text-lg font-black">成績檔案匯入與備份</h3>
+                <button onclick="closeDataModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5">
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">1. 下載及備份所有記錄</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button onclick="exportJSON()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-sm transition">
+                            匯出 JSON (含證書)
+                        </button>
+                        <button onclick="exportCSV()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-blue-600/10 hover:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 font-bold text-sm transition">
+                            匯出 Excel CSV
+                        </button>
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-200 dark:border-slate-800">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">2. 還原 JSON 備份檔案</h4>
+                    <label class="cursor-pointer flex flex-col items-center justify-center gap-1.5 p-5 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-emerald-500 bg-slate-50 dark:bg-slate-850/50 transition">
+                        <span class="text-sm font-bold">點擊選擇 .json 備份檔案上載</span>
+                        <span class="text-[11px] text-slate-400">自動合併並去重現有記錄</span>
+                        <input type="file" id="importFileInput" accept=".json" onchange="handleImportJSON(event)" class="hidden">
+                    </label>
+                </div>
+
+                <div class="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <button onclick="loadSampleData(); closeDataModal();" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-xs font-bold transition">
+                        載入範例數據
+                    </button>
+                    <button onclick="confirmClearAll()" class="px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-xs font-bold transition">
+                        清空所有記錄
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 3：完賽證書相片／PDF 燈箱檢視 -->
+    <!-- ========================================== -->
+    <div id="lightboxModal" onclick="closeLightbox()" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+        <div onclick="event.stopPropagation()" class="relative max-w-4xl w-full flex flex-col items-center">
+            <div class="w-full flex items-center justify-between mb-2">
+                <p id="lightboxCaption" class="text-white/90 text-sm font-bold truncate"></p>
+                <button onclick="closeLightbox()" class="px-3 py-1.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition shrink-0">
+                    關閉預覽 ✕
+                </button>
+            </div>
+            <img id="lightboxImg" src="" alt="完賽證書大圖" class="hidden max-h-[80vh] w-auto rounded-xl shadow-2xl border border-white/15 object-contain">
+            <iframe id="lightboxPdf" src="" class="hidden w-full h-[80vh] rounded-xl bg-white border border-white/15"></iframe>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 彈窗 4：自訂確認對話框 -->
+    <!-- ========================================== -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4">
+            <h3 id="confirmTitle" class="text-base font-black">確認操作</h3>
+            <p id="confirmMessage" class="text-sm text-slate-600 dark:text-slate-300">確定要執行此操作嗎？</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition">取消</button>
+                <button id="confirmActionBtn" class="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition">確定</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局 Toast 通知提示 -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- 核心 JavaScript 邏輯 (包含 Gemini Vision API) -->
+    <!-- ========================================== -->
+    <script>
+        const STORAGE_KEY = 'hk_marathon_ai_records_v2';
+        const THEME_KEY = 'hk_marathon_theme_v2';
+        const API_KEY_STORAGE = 'hk_marathon_gemini_apikey';
+
+        let records = [];
+        let currentFilter = 'all';
+        let paceChartInstance = null;
+
+        // 暫存當前表單附加的證書檔案 (相片或 PDF)
+        let currentAttachment = {
+            dataUrl: '',   // Base64 Data URL
+            mimeType: '',  // 'image/jpeg' 或 'application/pdf'
+            fileName: ''
+        };
+
+        const CATEGORY_META = {
+            full: { label: '全馬', dist: 42.195, badgeClass: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30' },
+            half: { label: '半馬', dist: 21.1, badgeClass: 'bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30' },
+            '10k': { label: '10K', dist: 10.0, badgeClass: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30' },
+            other: { label: '其他', dist: 15.0, badgeClass: 'bg-slate-500/15 text-slate-600 dark:text-slate-300 border-slate-500/30' }
+        };
+
+        // ------------------------------------------
+        // 1. 初始化與 API Key 管理
+        // ------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            initTheme();
+            initApiKeyUI();
+            loadRecordsFromStorage();
+
+            if (records.length === 0 && !localStorage.getItem('hk_marathon_ai_init')) {
+                loadSampleData(true);
+                localStorage.setItem('hk_marathon_ai_init', 'true');
+            } else {
+                refreshAllUI();
+            }
+        });
+
+        function initTheme() {
+            const savedTheme = localStorage.getItem(THEME_KEY);
+            if (savedTheme === 'light') {
+                document.documentElement.classList.remove('dark');
+            } else {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.classList.toggle('dark');
+            localStorage.setItem(THEME_KEY, html.classList.contains('dark') ? 'dark' : 'light');
+            updateChart();
+        }
+
+        function getSavedApiKey() {
+            return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+        }
+
+        function initApiKeyUI() {
+            const key = getSavedApiKey();
+            const input = document.getElementById('geminiApiKeyInput');
+            const dot = document.getElementById('apiKeyDot');
+            if (key) {
+                input.value = key;
+                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+            } else {
+                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+            }
+        }
+
+        function toggleApiSettings() {
+            const panel = document.getElementById('apiSettingsPanel');
+            panel.classList.toggle('hidden');
+        }
+
+        function toggleApiKeyVisibility() {
+            const input = document.getElementById('geminiApiKeyInput');
+            const btn = document.getElementById('toggleKeyVisBtn');
+            if (input.type === 'password') {
+                input.type = 'text';
+                btn.textContent = '隱藏';
+            } else {
+                input.type = 'password';
+                btn.textContent = '顯示';
+            }
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('geminiApiKeyInput').value.trim();
+            if (!val) {
+                showToast('請輸入有效的 Gemini API Key', 'error');
+                return;
+            }
+            localStorage.setItem(API_KEY_STORAGE, val);
+            initApiKeyUI();
+            showToast('已儲存 Gemini API Key，上載證書即可自動辨識！', 'success');
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem(API_KEY_STORAGE);
+            document.getElementById('geminiApiKeyInput').value = '';
+            initApiKeyUI();
+            showToast('已清除本地 API Key', 'info');
+        }
+
+        // ------------------------------------------
+        // 2. 證書上載與 Gemini AI Vision 解析核心
+        // ------------------------------------------
+        async function handleCertificateFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const isPdf = file.type === 'application/pdf';
+            const isImage = file.type.startsWith('image/');
+
+            if (!isPdf && !isImage) {
+                showToast('請上載 JPG、PNG、WEBP 相片或 PDF 檔案！', 'error');
+                return;
+            }
+
+            try {
+                let processedDataUrl = '';
+                let processedMime = file.type;
+
+                if (isImage) {
+                    // 壓縮大相片至長邊 1600px，加快 API 上載並節省 localStorage 空間
+                    processedDataUrl = await compressImageToDataUrl(file, 1600, 0.85);
+                    processedMime = 'image/jpeg';
+                } else {
+                    // PDF 直接讀取為 Base64 Data URL
+                    processedDataUrl = await readFileAsDataURL(file);
+                }
+
+                currentAttachment = {
+                    dataUrl: processedDataUrl,
+                    mimeType: processedMime,
+                    fileName: file.name
+                };
+
+                updateAttachmentPreviewUI();
+
+                const apiKey = getSavedApiKey();
+                if (!apiKey) {
+                    document.getElementById('attachedAiStatus').textContent = '未設定 Gemini API Key（請手動填寫或按上方設定 Key 自動讀取）';
+                    document.getElementById('attachedAiStatus').className = 'text-[11px] text-amber-500 font-semibold mt-0.5';
+                    showToast('已附加證書！若要自動識別內容，請先於頂部設定 Gemini API Key。', 'info');
+                    return;
+                }
+
+                await runGeminiVisionExtraction(currentAttachment, apiKey);
+
+            } catch (err) {
+                console.error('檔案處理失敗:', err);
+                showToast('讀取檔案失敗：' + err.message, 'error');
+            }
+        }
+
+        async function retriggerAiParse() {
+            const apiKey = getSavedApiKey();
+            if (!apiKey) {
+                toggleApiSettings();
+                showToast('請先輸入並儲存 Gemini API Key', 'info');
+                return;
+            }
+            if (!currentAttachment.dataUrl) return;
+            await runGeminiVisionExtraction(currentAttachment, apiKey);
+        }
+
+        async function runGeminiVisionExtraction(attachment, apiKey) {
+            const promptState = document.getElementById('uploadPromptState');
+            const loadingState = document.getElementById('aiLoadingState');
+            const attachedState = document.getElementById('fileAttachedState');
+
+            promptState.classList.add('hidden');
+            attachedState.classList.add('hidden');
+            loadingState.classList.remove('hidden');
+
+            try {
+                const base64Data = attachment.dataUrl.split(',')[1];
+                const promptText = `
+                    請分析這份馬拉松或路跑完賽證書／成績截圖（可能是中文、英文或日文），精準擷取以下資料：
+                    1. raceName: 賽事全名（保留原本語言，例如「渣打香港馬拉松 2026」、「大阪マラソン2025」或「Tokyo Marathon 2025」）
+                    2. date: 比賽日期，必須轉換為 YYYY-MM-DD 格式
+                    3. distance: 距離類別，只能選 "42.195" (全馬)、"21.1" (半馬)、"10" (10K) 或 "other"
+                    4. customDistance: 實際公里數（數字，例如 42.195、21.1、10 或 15）
+                    5. netTime: 淨時間 / 晶片時間 (Net Time / Chip Time)，格式為 HH:MM:SS（若證書只有一個完賽時間則填該時間）
+                    6. gunTime: 槍聲時間 / 大會時間 (Gun Time / Gross Time)，格式為 HH:MM:SS（若無則回傳空字串 ""）
+                    7. bibNumber: 參賽號碼布編號（若無則回傳空字串 ""）
+                    8. overallRank: 總排名或組別排名（若無則回傳空字串 ""）
+                `;
+
+                const requestBody = JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: promptText },
+                            {
+                                inlineData: {
+                                    mimeType: attachment.mimeType,
+                                    data: base64Data
+                                }
+                            }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                raceName: { type: "STRING" },
+                                date: { type: "STRING" },
+                                distance: { type: "STRING" },
+                                customDistance: { type: "NUMBER" },
+                                netTime: { type: "STRING" },
+                                gunTime: { type: "STRING" },
+                                bibNumber: { type: "STRING" },
+                                overallRank: { type: "STRING" }
+                            },
+                            required: ["raceName", "date", "distance", "netTime"]
+                        }
+                    }
+                });
+
+                // 優先使用 gemini-3.5-flash-lite，若遇到版本差異自動嘗試其他可用模型
+                const candidateModels = ['gemini-3.5-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+                let response = null;
+                let lastErrorMsg = '';
+
+                for (const modelName of candidateModels) {
+                    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: requestBody
+                    });
+
+                    if (res.ok) {
+                        response = res;
+                        break;
+                    } else {
+                        const errJson = await res.json().catch(() => ({}));
+                        lastErrorMsg = errJson.error?.message || `API 請求失敗 (${res.status})`;
+                        // 若為 API Key 無效等權限問題則直接中斷，否則嘗試下一個模型
+                        if (res.status === 400 || res.status === 403) break;
+                    }
+                }
+
+                if (!response || !response.ok) {
+                    throw new Error(lastErrorMsg || '所有備援模型皆無法連線');
+                }
+
+                const result = await response.json();
+                const rawText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!rawText) throw new Error('AI 未能回傳有效內容');
+
+                const data = JSON.parse(rawText);
+
+                // 自動填入表單欄位
+                if (data.raceName) document.getElementById('raceName').value = data.raceName;
+                if (data.date && /^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
+                    document.getElementById('raceDate').value = data.date;
+                }
+
+                // 距離組別與公里數
+                const catSelect = document.getElementById('raceCategory');
+                const distInput = document.getElementById('raceDistance');
+                if (data.distance === '42.195') {
+                    catSelect.value = 'full';
+                    distInput.value = data.customDistance || 42.195;
+                } else if (data.distance === '21.1') {
+                    catSelect.value = 'half';
+                    distInput.value = data.customDistance || 21.1;
+                } else if (data.distance === '10') {
+                    catSelect.value = '10k';
+                    distInput.value = data.customDistance || 10.0;
+                } else {
+                    catSelect.value = 'other';
+                    distInput.value = data.customDistance || 15.0;
+                }
+
+                // 淨時間拆分填入 HH / MM / SS
+                if (data.netTime) {
+                    const sec = parseTimeStringToSeconds(data.netTime);
+                    if (sec > 0) {
+                        document.getElementById('netH').value = Math.floor(sec / 3600);
+                        document.getElementById('netM').value = Math.floor((sec % 3600) / 60);
+                        document.getElementById('netS').value = sec % 60;
+                    }
+                }
+
+                if (data.gunTime) document.getElementById('gunTime').value = data.gunTime;
+                if (data.bibNumber) document.getElementById('bibNumber').value = data.bibNumber;
+                if (data.overallRank) document.getElementById('overallRank').value = data.overallRank;
+
+                updateLivePacePreview();
+
+                document.getElementById('attachedAiStatus').textContent = '✨ AI 已成功辨識並自動填寫資料！請核對後儲存';
+                document.getElementById('attachedAiStatus').className = 'text-[11px] text-emerald-600 dark:text-emerald-400 font-bold mt-0.5';
+                showToast('✨ AI 證書辨識完成！資料已自動填入表單', 'success');
+
+            } catch (err) {
+                console.error('Gemini Vision Error:', err);
+                document.getElementById('attachedAiStatus').textContent = '⚠️ AI 辨識失敗：' + err.message;
+                document.getElementById('attachedAiStatus').className = 'text-[11px] text-rose-500 font-semibold mt-0.5';
+                showToast('AI 辨識失敗，請檢查 API Key 或手動輸入', 'error');
+            } finally {
+                loadingState.classList.add('hidden');
+                attachedState.classList.remove('hidden');
+            }
+        }
+
+        function updateAttachmentPreviewUI() {
+            const promptState = document.getElementById('uploadPromptState');
+            const attachedState = document.getElementById('fileAttachedState');
+            const imgThumb = document.getElementById('attachedImgThumb');
+            const pdfBadge = document.getElementById('attachedPdfBadge');
+            const reparseBtn = document.getElementById('reparseBtn');
+
+            if (!currentAttachment.dataUrl) {
+                promptState.classList.remove('hidden');
+                attachedState.classList.add('hidden');
+                return;
+            }
+
+            promptState.classList.add('hidden');
+            attachedState.classList.remove('hidden');
+            document.getElementById('attachedFileName').textContent = currentAttachment.fileName || '已附加完賽證書';
+
+            if (currentAttachment.mimeType === 'application/pdf') {
+                imgThumb.classList.add('hidden');
+                pdfBadge.classList.remove('hidden');
+            } else {
+                pdfBadge.classList.add('hidden');
+                imgThumb.src = currentAttachment.dataUrl;
+                imgThumb.classList.remove('hidden');
+            }
+
+            if (getSavedApiKey()) {
+                reparseBtn.classList.remove('hidden');
+            } else {
+                reparseBtn.classList.add('hidden');
+            }
+        }
+
+        function removeAttachedFile() {
+            currentAttachment = { dataUrl: '', mimeType: '', fileName: '' };
+            document.getElementById('certFileInput').value = '';
+            updateAttachmentPreviewUI();
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function compressImageToDataUrl(file, maxDim = 1600, quality = 0.85) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        let w = img.width, h = img.height;
+                        if (w > h && w > maxDim) {
+                            h = Math.round(h * (maxDim / w));
+                            w = maxDim;
+                        } else if (h >= w && h > maxDim) {
+                            w = Math.round(w * (maxDim / h));
+                            h = maxDim;
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        // ------------------------------------------
+        // 3. 時間與配速計算工具
+        // ------------------------------------------
+        function hmsToSeconds(h, m, s) {
+            return (parseInt(h || 0, 10) * 3600) + (parseInt(m || 0, 10) * 60) + parseInt(s || 0, 10);
+        }
+
+        function parseTimeStringToSeconds(str) {
+            if (!str) return 0;
+            const clean = str.trim().replace(/[^\d:]/g, '');
+            const parts = clean.split(':').map(Number);
+            if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+            if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
+            return 0;
+        }
+
+        function formatSecondsToHMS(totalSec) {
+            if (!totalSec || totalSec <= 0) return '--:--:--';
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = Math.floor(totalSec % 60);
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function calculatePaceSecondsPerKm(totalSec, distanceKm) {
+            if (!totalSec || !distanceKm || distanceKm <= 0) return 0;
+            return totalSec / distanceKm;
+        }
+
+        function formatPace(secPerKm) {
+            if (!secPerKm || secPerKm <= 0 || !isFinite(secPerKm)) return `--'--"/km`;
+            const min = Math.floor(secPerKm / 60);
+            const sec = Math.round(secPerKm % 60);
+            if (sec === 60) return `${String(min + 1).padStart(2, '0')}'00"/km`;
+            return `${String(min).padStart(2, '0')}'${String(sec).padStart(2, '0')}"/km`;
+        }
+
+        // ------------------------------------------
+        // 4. LocalStorage 存取與 PB 偵測
+        // ------------------------------------------
+        function loadRecordsFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                records = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                records = [];
+            }
+        }
+
+        function saveRecordsToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+            } catch (e) {
+                showToast('瀏覽器儲存空間已滿！請先匯出 JSON 備份，並刪除部分舊 PDF 附件。', 'error');
+            }
+        }
+
+        function getPBIds() {
+            const pbMap = { full: null, half: null, '10k': null };
+            records.forEach(r => {
+                if (pbMap.hasOwnProperty(r.category)) {
+                    if (!pbMap[r.category] || r.netSeconds < pbMap[r.category].netSeconds) {
+                        pbMap[r.category] = r;
+                    }
+                }
+            });
+            return new Set([pbMap.full?.id, pbMap.half?.id, pbMap['10k']?.id].filter(Boolean));
+        }
+
+        function refreshAllUI() {
+            updateDashboardStats();
+            renderRecords();
+            updateChart();
+        }
+
+        // ------------------------------------------
+        // 5. 更新儀表板與 Sub-3 進度條
+        // ------------------------------------------
+        function updateDashboardStats() {
+            let fullCount = 0, halfCount = 0, tenKCount = 0;
+            let totalKm = 0, totalSecAll = 0;
+            let bestFull = null, bestHalf = null, best10k = null;
+
+            records.forEach(r => {
+                totalKm += parseFloat(r.distance || 0);
+                totalSecAll += parseInt(r.netSeconds || 0, 10);
+
+                if (r.category === 'full') {
+                    fullCount++;
+                    if (!bestFull || r.netSeconds < bestFull.netSeconds) bestFull = r;
+                } else if (r.category === 'half') {
+                    halfCount++;
+                    if (!bestHalf || r.netSeconds < bestHalf.netSeconds) bestHalf = r;
+                } else if (r.category === '10k') {
+                    tenKCount++;
+                    if (!best10k || r.netSeconds < best10k.netSeconds) best10k = r;
+                }
+            });
+
+            document.getElementById('statTotalRaces').textContent = records.length;
+            document.getElementById('statBreakdown').textContent = `全馬 ${fullCount} · 半馬 ${halfCount} · 10K ${tenKCount}`;
+            document.getElementById('statTotalKm').textContent = totalKm.toFixed(1);
+            document.getElementById('statAvgPaceAll').textContent = `平均比賽配速 ${totalKm > 0 ? formatPace(totalSecAll / totalKm) : `--'--"/km`}`;
+
+            if (bestFull) {
+                document.getElementById('statFullPB').textContent = formatSecondsToHMS(bestFull.netSeconds);
+                const paceStr = formatPace(calculatePaceSecondsPerKm(bestFull.netSeconds, bestFull.distance));
+                document.getElementById('statFullPBPace').textContent = `${paceStr} · ${bestFull.raceName}`;
+            } else {
+                document.getElementById('statFullPB').textContent = '--:--:--';
+                document.getElementById('statFullPBPace').textContent = '尚無全馬完賽記錄';
+            }
+
+            if (bestHalf) {
+                document.getElementById('statHalfPB').textContent = formatSecondsToHMS(bestHalf.netSeconds);
+                document.getElementById('statHalfRace').textContent = `${bestHalf.raceName} (${bestHalf.date})`;
+            } else {
+                document.getElementById('statHalfPB').textContent = '--:--:--';
+                document.getElementById('statHalfRace').textContent = '--';
+            }
+
+            if (best10k) {
+                document.getElementById('stat10kPB').textContent = formatSecondsToHMS(best10k.netSeconds);
+                document.getElementById('stat10kRace').textContent = `${best10k.raceName} (${best10k.date})`;
+            } else {
+                document.getElementById('stat10kPB').textContent = '--:--:--';
+                document.getElementById('stat10kRace').textContent = '--';
+            }
+
+            // Sub-3:00:00 目標進度
+            const sub3TargetSec = 3 * 3600;
+            const baselineSec = 4 * 3600;
+            const sub3CurrentPBEl = document.getElementById('sub3CurrentPB');
+            const sub3GapTextEl = document.getElementById('sub3GapText');
+            const sub3ProgressBarEl = document.getElementById('sub3ProgressBar');
+
+            if (bestFull) {
+                sub3CurrentPBEl.textContent = formatSecondsToHMS(bestFull.netSeconds);
+                const diff = bestFull.netSeconds - sub3TargetSec;
+                if (diff < 0) {
+                    sub3GapTextEl.textContent = `已破三！快 ${formatSecondsToHMS(Math.abs(diff))}`;
+                    sub3GapTextEl.className = 'text-lg font-mono font-black text-emerald-400 mt-0.5';
+                    sub3ProgressBarEl.style.width = '100%';
+                } else {
+                    sub3GapTextEl.textContent = `-${formatSecondsToHMS(diff)}`;
+                    sub3GapTextEl.className = 'text-lg font-mono font-bold text-amber-400 mt-0.5';
+                    let pct = ((baselineSec - bestFull.netSeconds) / (baselineSec - sub3TargetSec)) * 90 + 10;
+                    pct = Math.max(8, Math.min(99, pct));
+                    sub3ProgressBarEl.style.width = `${pct.toFixed(1)}%`;
+                }
+            } else {
+                sub3CurrentPBEl.textContent = '--:--:--';
+                sub3GapTextEl.textContent = '等待全馬記錄';
+                sub3GapTextEl.className = 'text-sm font-bold text-slate-400 mt-0.5';
+                sub3ProgressBarEl.style.width = '0%';
+            }
+        }
+
+        // ------------------------------------------
+        // 6. 渲染完賽記錄列表與篩選排序
+        // ------------------------------------------
+        function setFilterCategory(cat) {
+            currentFilter = cat;
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm';
+                } else {
+                    btn.className = 'filter-tab px-3 py-1.5 rounded-lg text-xs font-bold transition text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white';
+                }
+            });
+            renderRecords();
+        }
+
+        function renderRecords() {
+            const container = document.getElementById('raceListContainer');
+            const emptyBox = document.getElementById('emptyStateBox');
+            const sortType = document.getElementById('sortSelect').value;
+            const pbIds = getPBIds();
+
+            let filtered = records.filter(r => currentFilter === 'all' || r.category === currentFilter);
+
+            filtered.sort((a, b) => {
+                if (sortType === 'date_desc') return b.date.localeCompare(a.date);
+                if (sortType === 'date_asc') return a.date.localeCompare(b.date);
+                if (sortType === 'time_asc') return a.netSeconds - b.netSeconds;
+                if (sortType === 'pace_asc') return (a.netSeconds / a.distance) - (b.netSeconds / b.distance);
+                return 0;
+            });
+
+            document.getElementById('filteredCountBadge').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyBox.classList.remove('hidden');
+                return;
+            }
+
+            emptyBox.classList.add('hidden');
+            container.innerHTML = filtered.map(r => {
+                const catMeta = CATEGORY_META[r.category] || CATEGORY_META.other;
+                const isPB = pbIds.has(r.id);
+                const netFormatted = formatSecondsToHMS(r.netSeconds);
+                const paceFormatted = formatPace(calculatePaceSecondsPerKm(r.netSeconds, r.distance));
+                const isSub3 = r.category === 'full' && r.netSeconds < 10800;
+                const hasAttachment = r.attachment && r.attachment.dataUrl;
+                const isPdf = hasAttachment && r.attachment.mimeType === 'application/pdf';
+
+                return `
+                <article class="bg-white dark:bg-slate-900 border ${isPB ? 'border-amber-500/50 pb-glow' : 'border-slate-200 dark:border-slate-800'} rounded-2xl p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-start justify-between gap-2 mb-2.5">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${catMeta.badgeClass}">
+                                    ${catMeta.label} · ${Number(r.distance).toFixed(r.distance % 1 === 0 ? 0 : 2)}km
+                                </span>
+                                <span class="text-xs font-mono text-slate-500 dark:text-slate-400">${r.date}</span>
+                                ${isPB ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 shadow-sm">🏆 個人 PB</span>` : ''}
+                                ${isSub3 ? `<span class="text-[11px] font-black px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">⚡ SUB-3</span>` : ''}
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <button onclick="editRecord('${r.id}')" title="編輯記錄" class="p-1.5 rounded-lg text-slate-400 hover:text-emerald-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                </button>
+                                <button onclick="confirmDeleteRecord('${r.id}')" title="刪除記錄" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white truncate">${escapeHTML(r.raceName)}</h3>
+                                <div class="grid grid-cols-3 gap-2 mt-3 bg-slate-50 dark:bg-slate-850/90 p-2.5 rounded-xl border border-slate-100 dark:border-slate-800">
+                                    <div>
+                                        <div class="text-[10px] font-semibold text-slate-400">淨時間 Net</div>
+                                        <div class="font-mono font-black text-sm sm:text-base text-slate-900 dark:text-white tabular-nums">${netFormatted}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-semibold text-slate-400">平均配速</div>
+                                        <div class="font-mono font-bold text-sm sm:text-base text-emerald-600 dark:text-emerald-400 tabular-nums">${paceFormatted}</div>
+                                    </div>
+                                    <div>
+                                        <div class="text-[10px] font-semibold text-slate-400">槍聲時間 Gun</div>
+                                        <div class="font-mono font-bold text-xs sm:text-sm text-slate-700 dark:text-slate-300 tabular-nums mt-0.5">${escapeHTML(r.gunTime) || '--:--:--'}</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            ${hasAttachment ? (
+                                isPdf ? `
+                                <button onclick="openLightbox('${r.id}')" title="開啟 PDF 完賽證書" class="w-16 h-20 sm:w-20 sm:h-24 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 shrink-0 flex flex-col items-center justify-center gap-1 text-rose-500 transition">
+                                    <span class="font-black text-sm">PDF</span>
+                                    <span class="text-[10px] font-bold">檢視證書</span>
+                                </button>
+                                ` : `
+                                <button onclick="openLightbox('${r.id}')" title="點擊放大檢視完賽證書" class="w-16 h-20 sm:w-20 sm:h-24 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 shrink-0 relative group shadow-sm">
+                                    <img src="${r.attachment.dataUrl}" alt="完賽證書" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
+                                    <span class="absolute bottom-0 inset-x-0 bg-black/65 text-white text-[9px] font-bold text-center py-0.5">檢視證書</span>
+                                </button>
+                                `
+                            ) : ''}
+                        </div>
+                    </div>
+
+                    ${(r.bibNumber || r.overallRank || r.notes) ? `
+                    <div class="pt-2.5 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                        <div class="flex items-center gap-3 font-mono text-[11px]">
+                            ${r.bibNumber ? `<span>🎫 號碼: <strong class="text-slate-700 dark:text-slate-300">${escapeHTML(r.bibNumber)}</strong></span>` : ''}
+                            ${r.overallRank ? `<span>🏅 排名: <strong class="text-slate-700 dark:text-slate-300">${escapeHTML(r.overallRank)}</strong></span>` : ''}
+                        </div>
+                        ${r.notes ? `<p class="truncate max-w-full">📝 ${escapeHTML(r.notes)}</p>` : ''}
+                    </div>
+                    ` : ''}
+                </article>
+                `;
+            }).join('');
+        }
+
+        // ------------------------------------------
+        // 7. 趨勢圖表 (Chart.js)
+        // ------------------------------------------
+        function updateChart() {
+            const canvas = document.getElementById('paceChart');
+            const emptyState = document.getElementById('chartEmptyState');
+            const catFilter = document.getElementById('chartCategorySelect').value;
+
+            let chartData = records.filter(r => catFilter === 'all' || r.category === catFilter);
+            chartData.sort((a, b) => a.date.localeCompare(b.date));
+
+            if (chartData.length === 0) {
+                if (paceChartInstance) {
+                    paceChartInstance.destroy();
+                    paceChartInstance = null;
+                }
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            const labels = chartData.map(r => `${r.date.slice(2)} ${r.raceName.slice(0, 6)}`);
+            const paceMinutes = chartData.map(r => Number(((r.netSeconds / r.distance) / 60).toFixed(2)));
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+            const textColor = isDark ? '#94a3b8' : '#64748b';
+
+            if (paceChartInstance) paceChartInstance.destroy();
+
+            paceChartInstance = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '平均配速 (min/km)',
+                        data: paceMinutes,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                        borderWidth: 3,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: isDark ? '#0f172a' : '#ffffff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        fill: true,
+                        tension: 0.35
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#34d399',
+                            padding: 10,
+                            cornerRadius: 10,
+                            callbacks: {
+                                label: function(ctx) {
+                                    const rec = chartData[ctx.dataIndex];
+                                    const paceStr = formatPace(rec.netSeconds / rec.distance);
+                                    const timeStr = formatSecondsToHMS(rec.netSeconds);
+                                    return [`配速: ${paceStr}`, `淨時間: ${timeStr} (${CATEGORY_META[rec.category]?.label || ''})`];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: textColor, font: { size: 11 } }
+                        },
+                        y: {
+                            reverse: true,
+                            grid: { color: gridColor },
+                            ticks: {
+                                color: textColor,
+                                font: { size: 11, family: 'monospace' },
+                                callback: val => {
+                                    const m = Math.floor(val);
+                                    const s = Math.round((val - m) * 60);
+                                    return `${m}'${String(s).padStart(2, '0')}"`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ------------------------------------------
+        // 8. 新增 / 編輯 Modal 與表單儲存
+        // ------------------------------------------
+        function openRaceModal() {
+            document.getElementById('raceForm').reset();
+            document.getElementById('editRecordId').value = '';
+            document.getElementById('raceModalTitle').textContent = '上載完賽證書 / 新增記錄';
+            document.getElementById('raceDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('raceCategory').value = 'full';
+            document.getElementById('raceDistance').value = '42.195';
+            document.getElementById('netH').value = 3;
+            document.getElementById('netM').value = 15;
+            document.getElementById('netS').value = 0;
+            removeAttachedFile();
+            updateLivePacePreview();
+
+            const modal = document.getElementById('raceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRaceModal() {
+            const modal = document.getElementById('raceModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function handleCategoryChange() {
+            const cat = document.getElementById('raceCategory').value;
+            const distInput = document.getElementById('raceDistance');
+            if (CATEGORY_META[cat]) distInput.value = CATEGORY_META[cat].dist;
+
+            if (cat === 'half') {
+                document.getElementById('netH').value = 1;
+                document.getElementById('netM').value = 35;
+                document.getElementById('netS').value = 0;
+            } else if (cat === '10k') {
+                document.getElementById('netH').value = 0;
+                document.getElementById('netM').value = 43;
+                document.getElementById('netS').value = 30;
+            } else if (cat === 'full') {
+                document.getElementById('netH').value = 3;
+                document.getElementById('netM').value = 15;
+                document.getElementById('netS').value = 0;
+            }
+            updateLivePacePreview();
+        }
+
+        function updateLivePacePreview() {
+            const dist = parseFloat(document.getElementById('raceDistance').value);
+            const sec = hmsToSeconds(
+                document.getElementById('netH').value,
+                document.getElementById('netM').value,
+                document.getElementById('netS').value
+            );
+            document.getElementById('livePacePreview').textContent = formatPace(calculatePaceSecondsPerKm(sec, dist));
+        }
+
+        function saveRaceRecord(event) {
+            event.preventDefault();
+            const editId = document.getElementById('editRecordId').value;
+            const raceName = document.getElementById('raceName').value.trim();
+            const date = document.getElementById('raceDate').value;
+            const category = document.getElementById('raceCategory').value;
+            const distance = parseFloat(document.getElementById('raceDistance').value);
+            const netSeconds = hmsToSeconds(
+                document.getElementById('netH').value,
+                document.getElementById('netM').value,
+                document.getElementById('netS').value
+            );
+            const gunTime = document.getElementById('gunTime').value.trim();
+            const bibNumber = document.getElementById('bibNumber').value.trim();
+            const overallRank = document.getElementById('overallRank').value.trim();
+            const notes = document.getElementById('raceNotes').value.trim();
+
+            if (netSeconds <= 0) {
+                showToast('請輸入有效的淨完賽時間！', 'error');
+                return;
+            }
+
+            const recordObj = {
+                id: editId || 'race_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+                raceName,
+                date,
+                category,
+                distance,
+                netSeconds,
+                gunTime,
+                bibNumber,
+                overallRank,
+                notes,
+                attachment: currentAttachment.dataUrl ? { ...currentAttachment } : null
+            };
+
+            if (editId) {
+                const idx = records.findIndex(r => r.id === editId);
+                if (idx !== -1) records[idx] = recordObj;
+                showToast('已更新完賽記錄！', 'success');
+            } else {
+                records.push(recordObj);
+                showToast('成功儲存完賽記錄！', 'success');
+            }
+
+            saveRecordsToStorage();
+            refreshAllUI();
+            closeRaceModal();
+        }
+
+        function editRecord(id) {
+            const r = records.find(item => item.id === id);
+            if (!r) return;
+
+            document.getElementById('editRecordId').value = r.id;
+            document.getElementById('raceModalTitle').textContent = '編輯完賽記錄';
+            document.getElementById('raceName').value = r.raceName;
+            document.getElementById('raceDate').value = r.date;
+            document.getElementById('raceCategory').value = r.category;
+            document.getElementById('raceDistance').value = r.distance;
+
+            document.getElementById('netH').value = Math.floor(r.netSeconds / 3600);
+            document.getElementById('netM').value = Math.floor((r.netSeconds % 3600) / 60);
+            document.getElementById('netS').value = r.netSeconds % 60;
+
+            document.getElementById('gunTime').value = r.gunTime || '';
+            document.getElementById('bibNumber').value = r.bibNumber || '';
+            document.getElementById('overallRank').value = r.overallRank || '';
+            document.getElementById('raceNotes').value = r.notes || '';
+
+            if (r.attachment && r.attachment.dataUrl) {
+                currentAttachment = { ...r.attachment };
+                updateAttachmentPreviewUI();
+                document.getElementById('attachedAiStatus').textContent = '已附加證書檔案';
+            } else {
+                removeAttachedFile();
+            }
+
+            updateLivePacePreview();
+            const modal = document.getElementById('raceModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // ------------------------------------------
+        // 9. 備份匯入 / 匯出與範例數據
+        // ------------------------------------------
+        function openDataModal() {
+            const modal = document.getElementById('dataModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDataModal() {
+            const modal = document.getElementById('dataModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function exportJSON() {
+            if (records.length === 0) return showToast('目前沒有記錄可匯出', 'error');
+            const blob = new Blob([JSON.stringify(records, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `marathon_records_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出 JSON 完整備份檔！', 'success');
+        }
+
+        function exportCSV() {
+            if (records.length === 0) return showToast('目前沒有記錄可匯出', 'error');
+            const headers = ['賽事名稱', '日期', '組別', '距離(km)', '淨時間', '平均配速', '槍聲時間', '號碼布', '總排名', '備註'];
+            const rows = records.map(r => [
+                `"${(r.raceName || '').replace(/"/g, '""')}"`,
+                r.date,
+                CATEGORY_META[r.category]?.label || r.category,
+                r.distance,
+                formatSecondsToHMS(r.netSeconds),
+                formatPace(calculatePaceSecondsPerKm(r.netSeconds, r.distance)),
+                r.gunTime || '',
+                r.bibNumber || '',
+                `"${(r.overallRank || '').replace(/"/g, '""')}"`,
+                `"${(r.notes || '').replace(/"/g, '""')}"`
+            ]);
+
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `marathon_records_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已匯出 Excel CSV 試算表！', 'success');
+        }
+
+        function handleImportJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!Array.isArray(parsed)) throw new Error('JSON 格式錯誤');
+                    let count = 0;
+                    parsed.forEach(item => {
+                        if (item.raceName && item.date && item.netSeconds && !records.some(r => r.id === item.id)) {
+                            records.push(item);
+                            count++;
+                        }
+                    });
+                    if (count > 0) {
+                        saveRecordsToStorage();
+                        refreshAllUI();
+                        closeDataModal();
+                        showToast(`成功匯入 ${count} 筆完賽記錄！`, 'success');
+                    } else {
+                        showToast('沒有發現新的記錄可匯入', 'info');
+                    }
+                } catch (err) {
+                    showToast('JSON 檔案解析失敗', 'error');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function loadSampleData(silent = false) {
+            const samples = [
+                {
+                    id: 'sample_hk_2025',
+                    raceName: '渣打香港馬拉松 2025',
+                    date: '2025-02-09',
+                    category: 'full',
+                    distance: 42.195,
+                    netSeconds: 3 * 3600 + 18 * 60 + 24,
+                    gunTime: '03:20:10',
+                    bibNumber: '12088',
+                    overallRank: '612 / 18500',
+                    notes: '三隧三橋穩陣發揮，後半程成功維持配速',
+                    attachment: null
+                },
+                {
+                    id: 'sample_osaka_2026',
+                    raceName: '大阪馬拉松 2026 (Osaka Marathon)',
+                    date: '2026-02-22',
+                    category: 'full',
+                    distance: 42.195,
+                    netSeconds: 3 * 3600 + 04 * 60 + 12,
+                    gunTime: '03:05:30',
+                    bibNumber: 'B3491',
+                    overallRank: '1420 / 32000',
+                    notes: '氣溫 9°C 完美賽道，刷新全馬 PB，距離 Sub-3 僅差 4 分鐘！',
+                    attachment: null
+                }
+            ];
+
+            samples.forEach(s => {
+                if (!records.some(r => r.id === s.id)) records.push(s);
+            });
+            saveRecordsToStorage();
+            refreshAllUI();
+            if (!silent) showToast('已載入精選馬拉松範例記錄！', 'success');
+        }
+
+        // ------------------------------------------
+        // 10. 燈箱檢視、刪除確認與 Toast
+        // ------------------------------------------
+        function openLightbox(id) {
+            const r = records.find(item => item.id === id);
+            if (!r || !r.attachment || !r.attachment.dataUrl) return;
+
+            const imgEl = document.getElementById('lightboxImg');
+            const pdfEl = document.getElementById('lightboxPdf');
+            document.getElementById('lightboxCaption').textContent = `${r.raceName} (${r.date}) · 淨時間 ${formatSecondsToHMS(r.netSeconds)}`;
+
+            if (r.attachment.mimeType === 'application/pdf') {
+                imgEl.classList.add('hidden');
+                pdfEl.src = r.attachment.dataUrl;
+                pdfEl.classList.remove('hidden');
+            } else {
+                pdfEl.classList.add('hidden');
+                imgEl.src = r.attachment.dataUrl;
+                imgEl.classList.remove('hidden');
+            }
+
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLightbox() {
+            const modal = document.getElementById('lightboxModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.getElementById('lightboxPdf').src = '';
+        }
+
+        let pendingConfirmCallback = null;
+
+        function confirmDeleteRecord(id) {
+            const r = records.find(item => item.id === id);
+            if (!r) return;
+            document.getElementById('confirmTitle').textContent = '刪除完賽記錄';
+            document.getElementById('confirmMessage').textContent = `確定要永久刪除「${r.raceName}」的記錄嗎？`;
+            pendingConfirmCallback = () => {
+                records = records.filter(item => item.id !== id);
+                saveRecordsToStorage();
+                refreshAllUI();
+                showToast('已刪除該筆記錄', 'info');
+            };
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function confirmClearAll() {
+            closeDataModal();
+            document.getElementById('confirmTitle').textContent = '清空所有記錄';
+            document.getElementById('confirmMessage').textContent = '確定要清除瀏覽器內儲存的全部賽事記錄與證書嗎？';
+            pendingConfirmCallback = () => {
+                records = [];
+                saveRecordsToStorage();
+                refreshAllUI();
+                showToast('已清空所有記錄', 'info');
+            };
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        document.getElementById('confirmActionBtn').addEventListener('click', () => {
+            if (pendingConfirmCallback) pendingConfirmCallback();
+            closeConfirmModal();
+        });
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            pendingConfirmCallback = null;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white border border-slate-700'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]);
+        }
+    </script>
+</body>
+</html>
