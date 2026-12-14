@@ -130,7 +130,7 @@
             </div>
 
             <div>
-              <label class="block text-xs text-slate-400 mb-1">平均配速</label>
+              <label class="block text-xs text-slate-400 mb-1">平均配速（自動計算 / 可修改）</label>
               <input id="pace" type="text" placeholder="04:50 /km" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-white focus:outline-none focus:border-orange-500" />
             </div>
 
@@ -244,17 +244,23 @@
     function formatTimeField(val) {
       if (!val) return '';
       const s = String(val).trim();
+
+      // 1. 純 HH:MM 或 HH:MM:SS 格式
       if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) {
         const parts = s.split(':');
         return parts.length === 2
           ? `00:${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}`
           : `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
       }
-      const timeMatch = s.match(/(\d{1,2}:\d{2}:\d{2})/);
+
+      // 2. 優先直接提取字串中嘅 HH:MM:SS（支援 T03:42:56.000Z 或 1899 03:42:56 GMT+0800，避免時區偏移）
+      const timeMatch = s.match(/(\d{1,2}:\d{2}:\d{2})/);
       if (timeMatch) {
         const parts = timeMatch[1].split(':');
         return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
       }
+
+      // 3. 兜底解析 Date
       const d = new Date(s);
       if (!isNaN(d.getTime())) {
         const hh = String(d.getHours()).padStart(2, '0');
@@ -265,13 +271,41 @@
       return s;
     }
 
+    function calculatePace(distanceKm, timeStr) {
+      const d = parseFloat(distanceKm);
+      const secs = timeToSeconds(timeStr);
+      if (!d || d <= 0 || !isFinite(secs) || secs <= 0) return '';
+      const secPerKm = Math.round(secs / d);
+      const mins = Math.floor(secPerKm / 60);
+      const remSecs = secPerKm % 60;
+      return `${String(mins).padStart(2, '0')}:${String(remSecs).padStart(2, '0')} /km`;
+    }
+
+    function autoUpdatePaceField(force = false) {
+      const paceEl = document.getElementById('pace');
+      if (!paceEl) return;
+      if (!force && paceEl.dataset.manual === 'true' && paceEl.value.trim() !== '') return;
+      const d = document.getElementById('distance').value;
+      const netT = document.getElementById('netTime').value;
+      const gunT = document.getElementById('gunTime').value;
+      const computed = calculatePace(d, netT || gunT);
+      if (computed) {
+        paceEl.value = computed;
+      }
+    }
+
     function normalizeRecord(r) {
+      const dist = parseFloat(r.distance) || 0;
+      const netT = formatTimeField(r.netTime);
+      const gunT = formatTimeField(r.gunTime);
+      const pace = (r.pace && String(r.pace).trim()) ? String(r.pace).trim() : calculatePace(dist, netT || gunT);
       return {
         ...r,
         date: formatDateField(r.date),
-        distance: parseFloat(r.distance) || 0,
-        netTime: formatTimeField(r.netTime),
-        gunTime: formatTimeField(r.gunTime)
+        distance: dist,
+        netTime: netT,
+        gunTime: gunT,
+        pace
       };
     }
 
@@ -280,6 +314,20 @@
       renderStats();
       renderRecords();
       updateSyncStatusBar();
+
+      ['distance', 'netTime', 'gunTime'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener('input', () => autoUpdatePaceField(false));
+          el.addEventListener('change', () => autoUpdatePaceField(false));
+        }
+      });
+      const paceInput = document.getElementById('pace');
+      if (paceInput) {
+        paceInput.addEventListener('input', () => {
+          paceInput.dataset.manual = paceInput.value.trim() ? 'true' : 'false';
+        });
+      }
 
       const scriptUrl = getScriptUrl();
       if (scriptUrl) {
@@ -495,7 +543,13 @@
       if (parsed.distance) document.getElementById('distance').value = parsed.distance;
       if (parsed.netTime) document.getElementById('netTime').value = formatTimeField(parsed.netTime);
       if (parsed.gunTime) document.getElementById('gunTime').value = formatTimeField(parsed.gunTime);
-      if (parsed.pace) document.getElementById('pace').value = parsed.pace;
+      if (parsed.pace) {
+        document.getElementById('pace').value = parsed.pace;
+        document.getElementById('pace').dataset.manual = 'true';
+      } else {
+        document.getElementById('pace').dataset.manual = 'false';
+        autoUpdatePaceField(true);
+      }
       if (parsed.bibNumber) document.getElementById('bibNumber').value = parsed.bibNumber;
       if (parsed.overallRank) document.getElementById('overallRank').value = parsed.overallRank;
 
@@ -507,14 +561,19 @@
       const saveBtn = document.getElementById('btnSaveRecord');
       const feedback = document.getElementById('formFeedback');
 
+      const distVal = document.getElementById('distance').value;
+      const netVal = document.getElementById('netTime').value.trim();
+      const gunVal = document.getElementById('gunTime').value.trim();
+      const paceVal = document.getElementById('pace').value.trim() || calculatePace(distVal, netVal || gunVal);
+
       const record = normalizeRecord({
         id: `run_${Date.now()}`,
         raceName: document.getElementById('raceName').value.trim(),
         date: document.getElementById('raceDate').value,
-        distance: parseFloat(document.getElementById('distance').value) || 0,
-        netTime: document.getElementById('netTime').value.trim(),
-        gunTime: document.getElementById('gunTime').value.trim(),
-        pace: document.getElementById('pace').value.trim(),
+        distance: parseFloat(distVal) || 0,
+        netTime: netVal,
+        gunTime: gunVal,
+        pace: paceVal,
         bibNumber: document.getElementById('bibNumber').value.trim(),
         overallRank: document.getElementById('overallRank').value.trim(),
         certUrl: ''
@@ -560,6 +619,7 @@
       updateSyncStatusBar();
 
       document.getElementById('recordForm').reset();
+      document.getElementById('pace').dataset.manual = 'false';
       uploadedFile = null;
       document.getElementById('selectedFileName').textContent = '尚未選擇檔案';
       document.getElementById('previewBox').classList.add('hidden');
