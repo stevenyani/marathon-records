@@ -16,6 +16,10 @@
       backdrop-filter: blur(12px);
       border: 1px solid rgba(148, 163, 184, 0.16);
     }
+    .pb-card {
+      border-color: rgba(251, 191, 36, 0.45);
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.15);
+    }
   </style>
 </head>
 <body class="min-h-screen pb-16">
@@ -45,7 +49,7 @@
 
   <main class="max-w-6xl mx-auto px-4 pt-6 space-y-6">
     <!-- 統計摘要卡片 -->
-    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <section class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
       <div class="glass-card rounded-2xl p-4">
         <p class="text-xs text-slate-400">總完賽場數</p>
         <p id="statTotalRaces" class="text-2xl sm:text-3xl font-bold text-white mt-1">0</p>
@@ -56,11 +60,23 @@
       </div>
       <div class="glass-card rounded-2xl p-4">
         <p class="text-xs text-slate-400">全馬 PB（42.195km）</p>
-        <p id="statFullPb" class="text-2xl sm:text-3xl font-bold text-emerald-400 mt-1">--:--:--</p>
+        <p id="statFullPb" class="text-xl sm:text-2xl font-bold text-emerald-400 mt-1">--:--:--</p>
+        <p id="statFullPbPace" class="text-xs text-emerald-300/80 mt-0.5">--:-- /km</p>
       </div>
       <div class="glass-card rounded-2xl p-4">
         <p class="text-xs text-slate-400">半馬 PB（21.0975km）</p>
-        <p id="statHalfPb" class="text-2xl sm:text-3xl font-bold text-sky-400 mt-1">--:--:--</p>
+        <p id="statHalfPb" class="text-xl sm:text-2xl font-bold text-sky-400 mt-1">--:--:--</p>
+        <p id="statHalfPbPace" class="text-xs text-sky-300/80 mt-0.5">--:-- /km</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-xs text-slate-400">15K PB</p>
+        <p id="stat15kPb" class="text-xl sm:text-2xl font-bold text-amber-400 mt-1">--:--:--</p>
+        <p id="stat15kPbPace" class="text-xs text-amber-300/80 mt-0.5">--:-- /km</p>
+      </div>
+      <div class="glass-card rounded-2xl p-4">
+        <p class="text-xs text-slate-400">10K PB</p>
+        <p id="stat10kPb" class="text-xl sm:text-2xl font-bold text-purple-400 mt-1">--:--:--</p>
+        <p id="stat10kPbPace" class="text-xs text-purple-300/80 mt-0.5">--:-- /km</p>
       </div>
     </section>
 
@@ -114,6 +130,7 @@
               <datalist id="distancePresets">
                 <option value="42.195">全馬 (42.195 km)</option>
                 <option value="21.0975">半馬 (21.0975 km)</option>
+                <option value="15">15K (15 km)</option>
                 <option value="10">10K (10 km)</option>
                 <option value="5">5K (5 km)</option>
               </datalist>
@@ -170,6 +187,7 @@
           <button data-filter="all" onclick="setFilter('all')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-orange-500 text-white">全部</button>
           <button data-filter="full" onclick="setFilter('full')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">全馬 (42.195K)</button>
           <button data-filter="half" onclick="setFilter('half')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">半馬 (21.0975K)</button>
+          <button data-filter="15k" onclick="setFilter('15k')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">15K</button>
           <button data-filter="10k" onclick="setFilter('10k')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">10K</button>
         </div>
 
@@ -222,6 +240,13 @@
     const STORAGE_API_KEY = 'hk_marathon_gemini_api_key';
     const STORAGE_SCRIPT_URL_KEY = 'hk_marathon_apps_script_url';
 
+    const PB_CATEGORIES = [
+      { key: 'full', label: '全馬 PB', target: 42.195, tol: 0.5, statId: 'statFullPb', paceId: 'statFullPbPace' },
+      { key: 'half', label: '半馬 PB', target: 21.0975, tol: 0.5, statId: 'statHalfPb', paceId: 'statHalfPbPace' },
+      { key: '15k', label: '15K PB', target: 15, tol: 0.5, statId: 'stat15kPb', paceId: 'stat15kPbPace' },
+      { key: '10k', label: '10K PB', target: 10, tol: 0.5, statId: 'stat10kPb', paceId: 'stat10kPbPace' }
+    ];
+
     let records = [];
     let currentFilter = 'all';
     let uploadedFile = null; // { name, type, base64, dataUrl }
@@ -245,7 +270,6 @@
       if (!val) return '';
       const s = String(val).trim();
 
-      // 1. 純 HH:MM 或 HH:MM:SS 格式
       if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(s)) {
         const parts = s.split(':');
         return parts.length === 2
@@ -253,14 +277,12 @@
           : `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
       }
 
-      // 2. 優先直接提取字串中嘅 HH:MM:SS（支援 T03:42:56.000Z 或 1899 03:42:56 GMT+0800，避免時區偏移）
       const timeMatch = s.match(/(\d{1,2}:\d{2}:\d{2})/);
       if (timeMatch) {
         const parts = timeMatch[1].split(':');
         return `${parts[0].padStart(2, '0')}:${parts[1].padStart(2, '0')}:${parts[2].padStart(2, '0')}`;
       }
 
-      // 3. 兜底解析 Date
       const d = new Date(s);
       if (!isNaN(d.getTime())) {
         const hh = String(d.getHours()).padStart(2, '0');
@@ -307,6 +329,26 @@
         gunTime: gunT,
         pace
       };
+    }
+
+    function getPbMap() {
+      const pbByRecordId = {};
+      const bestByCat = {};
+
+      for (const cat of PB_CATEGORIES) {
+        const candidates = records.filter(r =>
+          Math.abs((parseFloat(r.distance) || 0) - cat.target) < cat.tol &&
+          timeToSeconds(r.netTime) < Infinity
+        );
+        if (candidates.length > 0) {
+          candidates.sort((a, b) => timeToSeconds(a.netTime) - timeToSeconds(b.netTime));
+          const best = candidates[0];
+          bestByCat[cat.key] = best;
+          pbByRecordId[String(best.id)] = cat.label;
+        }
+      }
+
+      return { pbByRecordId, bestByCat };
     }
 
     window.addEventListener('DOMContentLoaded', async () => {
@@ -489,7 +531,7 @@
   "bibNumber": "號碼布",
   "overallRank": "總排名或組別排名"
 }
-若某欄無資料請填空字串 ""，距離請填數字（例如全馬 42.195，半馬 21.0975，10K 10）。`;
+若某欄無資料請填空字串 ""，距離請填數字（例如全馬 42.195，半馬 21.0975，15K 15，10K 10）。`;
 
       const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash'];
       let parsed = null;
@@ -692,14 +734,21 @@
       const totalKm = records.reduce((sum, r) => sum + (parseFloat(r.distance) || 0), 0);
       document.getElementById('statTotalKm').innerHTML = `${totalKm.toFixed(1)} <span class="text-sm font-normal text-slate-400">km</span>`;
 
-      const fulls = records.filter(r => Math.abs((parseFloat(r.distance) || 0) - 42.195) < 0.5 && timeToSeconds(r.netTime) < Infinity);
-      const halves = records.filter(r => Math.abs((parseFloat(r.distance) || 0) - 21.0975) < 0.5 && timeToSeconds(r.netTime) < Infinity);
-
-      const bestFull = fulls.sort((a, b) => timeToSeconds(a.netTime) - timeToSeconds(b.netTime))[0];
-      const bestHalf = halves.sort((a, b) => timeToSeconds(a.netTime) - timeToSeconds(b.netTime))[0];
-
-      document.getElementById('statFullPb').textContent = bestFull ? formatTimeField(bestFull.netTime) : '--:--:--';
-      document.getElementById('statHalfPb').textContent = bestHalf ? formatTimeField(bestHalf.netTime) : '--:--:--';
+      const { bestByCat } = getPbMap();
+      for (const cat of PB_CATEGORIES) {
+        const best = bestByCat[cat.key];
+        const timeEl = document.getElementById(cat.statId);
+        const paceEl = document.getElementById(cat.paceId);
+        if (best) {
+          const formattedTime = formatTimeField(best.netTime);
+          const pace = (best.pace && String(best.pace).trim()) ? best.pace : calculatePace(best.distance, formattedTime);
+          timeEl.textContent = formattedTime;
+          paceEl.textContent = pace || '--:-- /km';
+        } else {
+          timeEl.textContent = '--:--:--';
+          paceEl.textContent = '--:-- /km';
+        }
+      }
     }
 
     function setFilter(filter) {
@@ -716,12 +765,14 @@
     function renderRecords() {
       const container = document.getElementById('recordsContainer');
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const { pbByRecordId } = getPbMap();
 
       const filtered = records
         .filter(r => {
           const d = parseFloat(r.distance) || 0;
           if (currentFilter === 'full' && Math.abs(d - 42.195) >= 0.5) return false;
           if (currentFilter === 'half' && Math.abs(d - 21.0975) >= 0.5) return false;
+          if (currentFilter === '15k' && Math.abs(d - 15) >= 0.5) return false;
           if (currentFilter === '10k' && Math.abs(d - 10) >= 0.5) return false;
           if (!q) return true;
           return [r.raceName, r.date, r.bibNumber, r.overallRank, String(r.distance)]
@@ -735,15 +786,23 @@
         return;
       }
 
-      container.innerHTML = filtered.map(r => `
-        <article class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+      container.innerHTML = filtered.map(r => {
+        const pbLabel = pbByRecordId[String(r.id)] || '';
+        return `
+        <article class="glass-card ${pbLabel ? 'pb-card' : ''} rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div class="space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
-                <span class="text-xs text-orange-400 font-semibold">${escapeHtml(formatDateField(r.date) || '未填日期')} · ${r.distance || 0} km</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs text-orange-400 font-semibold">${escapeHtml(formatDateField(r.date) || '未填日期')} · ${r.distance || 0} km</span>
+                  ${pbLabel
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[10px] font-bold">🏆 ${escapeHtml(pbLabel)}</span>`
+                    : ''
+                  }
+                </div>
                 <h3 class="text-base font-bold text-white mt-0.5">${escapeHtml(r.raceName || '未命名賽事')}</h3>
               </div>
-              <button onclick="deleteRecord('${escapeHtml(String(r.id))}')" class="text-xs text-slate-500 hover:text-rose-400 px-2 py-1">刪除</button>
+              <button onclick="deleteRecord('${escapeHtml(String(r.id))}')" class="text-xs text-slate-500 hover:text-rose-400 px-2 py-1 shrink-0">刪除</button>
             </div>
 
             <div class="grid grid-cols-3 gap-2 pt-2 text-center bg-slate-900/70 rounded-xl p-2.5 border border-slate-800/80">
@@ -774,7 +833,8 @@
             }
           </div>
         </article>
-      `).join('');
+      `;
+      }).join('');
     }
 
     function escapeHtml(str) {
